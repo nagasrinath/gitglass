@@ -1,0 +1,26 @@
+{{define "content"}}
+<header class="head">
+  {{- template "cmd" .}}
+  <div class="head-row">
+    <h1 class="title">History{{with .Path}} <span class="soft">of {{.}}</span>{{end}}</h1>
+    <div class="tools">{{template "switch" .}}</div>
+  </div>
+</header>
+<form class="search" method="get" action="{{.Action}}" role="search">
+  <input type="search" name="q" value="{{.Query}}" placeholder="Search commit messages" aria-label="Search commit messages">
+  <button class="btn" type="submit">Search</button>
+</form>
+{{- if .Groups}}
+{{- template "commits" .}}
+{{- else if .Query}}
+<p class="empty">No commits mention “{{.Query}}”. <a class="link" href="{{.Action}}">Show all commits</a></p>
+{{- else}}
+<p class="empty">No commits</p>
+{{- end}}
+{{- if or .Newer .Older}}
+<div class="pager">
+  {{if .Newer}}<a class="btn" href="{{.Newer}}">← Newer</a>{{else}}<span></span>{{end}}
+  {{if .Older}}<a class="btn" href="{{.Older}}">Older →</a>{{end}}
+</div>
+{{- end}}
+{{end}}

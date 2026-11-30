@@ -1,0 +1,44 @@
+{{define "content"}}
+<section>
+  <header class="head">
+    <p class="cmd"><span class="ps">$</span> <code>git branch</code></p>
+    <h1 class="title">Branches <span class="soft">{{len .Branches}}</span></h1>
+  </header>
+  {{- if .Branches}}
+  <table class="rows refs">
+  <colgroup><col class="c-name"><col class="sm-hide"><col class="c-when sm-hide"><col class="c-act"></colgroup>
+  <thead class="sr-only"><tr><th scope="col">Branch</th><th scope="col">Last commit</th><th scope="col">Changed</th><th scope="col">Links</th></tr></thead>
+  {{- range .Branches}}
+  <tr>
+    <td class="name"><a href="{{url $.Repo.Name "tree" .Name}}"><span class="i i-branch"></span>{{.Name}}</a>{{if eq .Name $.Head}}<span class="note">default</span>{{end}}</td>
+    <td class="main sm-hide"><a href="{{url $.Repo.Name "commit" .Hash}}">{{.Subject}}</a></td>
+    <td class="when sm-hide">{{age .When}}</td>
+    <td class="act"><a class="link" href="{{url $.Repo.Name "log" .Name}}">Log</a></td>
+  </tr>
+  {{- end}}
+  </table>
+  {{- else}}
+  <p class="empty">No branches</p>
+  {{- end}}
+</section>
+{{- if .Tags}}
+<section>
+  <header class="head">
+    <p class="cmd"><span class="ps">$</span> <code>git tag</code></p>
+    <h2 class="title">Tags <span class="soft">{{len .Tags}}</span></h2>
+  </header>
+  <table class="rows refs">
+  <colgroup><col class="c-name"><col class="sm-hide"><col class="c-when sm-hide"><col class="c-act"></colgroup>
+  <thead class="sr-only"><tr><th scope="col">Tag</th><th scope="col">Commit</th><th scope="col">Created</th><th scope="col">Download</th></tr></thead>
+  {{- range .Tags}}
+  <tr>
+    <td class="name"><a href="{{url $.Repo.Name "tree" .Name}}"><span class="i i-tag"></span>{{.Name}}</a></td>
+    <td class="main sm-hide"><a href="{{url $.Repo.Name "commit" .Hash}}">{{.Subject}}</a></td>
+    <td class="when sm-hide">{{age .When}}</td>
+    <td class="act"><a class="link" href="{{url $.Repo.Name "archive"}}/{{.Name}}.tar.gz">tar.gz</a><a class="link" href="{{url $.Repo.Name "archive"}}/{{.Name}}.zip">zip</a></td>
+  </tr>
+  {{- end}}
+  </table>
+</section>
+{{- end}}
+{{end}}

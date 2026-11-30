@@ -1,0 +1,70 @@
+{{define "content"}}
+{{- with .Commit}}
+<header class="head commit">
+  {{- template "cmd" $}}
+  <h1 class="title">{{.Subject}}</h1>
+  {{- with .Body}}
+  <pre class="body">{{.}}</pre>
+  {{- end}}
+  <dl class="props">
+    <dt>Author</dt><dd>{{.Author}} <span class="soft">&lt;{{.Email}}&gt;</span></dd>
+    <dt>Date</dt><dd>{{date .When}} <span class="soft">({{age .When}})</span></dd>
+    {{- if ne .Committer .Author}}
+    <dt>Committer</dt><dd>{{.Committer}}</dd>
+    {{- end}}
+    <dt>Commit</dt><dd class="mono full">{{.Hash}}</dd>
+    {{- range .Parents}}
+    <dt>Parent</dt><dd><a class="mono link" href="{{url $.Repo.Name "commit" .}}">{{short .}}</a></dd>
+    {{- end}}
+  </dl>
+  <nav class="acts" aria-label="Commit"><a href="{{url $.Repo.Name "tree" .Hash}}">Browse files</a><a href="{{url $.Repo.Name "archive"}}/{{.Hash}}.tar.gz">Download</a><a href="{{url $.Repo.Name "commit"}}/{{.Hash}}.patch">Patch</a></nav>
+</header>
+{{- end}}
+{{- with .Diff}}
+<div class="sechead">
+  <h2 class="label">{{len .Files}} {{if eq (len .Files) 1}}file{{else}}files{{end}} changed</h2>
+  <span class="stat"><span class="add">+{{.Adds}}</span> <span class="del">−{{.Dels}}</span></span>
+</div>
+{{- if gt (len .Files) 1}}
+<table class="rows stats">
+<thead class="sr-only"><tr><th scope="col">File</th><th scope="col">Lines changed</th><th scope="col">Added and removed</th></tr></thead>
+{{- range $i, $f := .Files}}
+<tr>
+  <td class="main"><a class="mono" href="#f{{$i}}">{{.Name}}</a>{{if ne .Status "modified"}}<span class="note">{{.Status}}</span>{{end}}</td>
+  <td class="count">{{if .Binary}}binary{{else}}{{.Changes}}{{end}}</td>
+  <td class="graph sm-hide"><span class="add">{{.Plus}}</span><span class="del">{{.Minus}}</span></td>
+</tr>
+{{- end}}
+</table>
+{{- end}}
+{{- if .Truncated}}
+<p class="empty">This diff is large; only the first part is shown</p>
+{{- end}}
+{{- range $i, $f := .Files}}
+<details class="card code-card file" open id="f{{$i}}">
+  <summary class="bar">
+    <span class="i i-chevron"></span>
+    <span class="mono">{{if and (eq .Status "renamed") .Old}}{{.Old}} → {{end}}{{.Name}}</span>
+    {{- if ne .Status "modified"}}<span class="note">{{.Status}}</span>{{end}}
+    {{- if .Changes}}<span class="stat"><span class="add">+{{.Adds}}</span> <span class="del">−{{.Dels}}</span></span>{{end}}
+  </summary>
+  {{- if .Binary}}
+  <p class="empty">Binary file</p>
+  {{- else if not .Hunks}}
+  <p class="empty">No content changes</p>
+  {{- else}}
+  <div class="scroll">
+  <table class="code diff chroma">
+  {{- range .Hunks}}
+  <tr class="hunk"><td class="num"></td><td class="num"></td><td class="src">{{.Header}}</td></tr>
+  {{- range .Lines}}
+  <tr class="{{.Class}}"><td class="num">{{num .Old}}</td><td class="num">{{num .New}}</td><td class="src">{{.HTML}}</td></tr>
+  {{- end}}
+  {{- end}}
+  </table>
+  </div>
+  {{- end}}
+</details>
+{{- end}}
+{{- end}}
+{{end}}

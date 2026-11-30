@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.Title}}{{if ne .Title .Site}} · {{.Site}}{{end}}</title>
+<link rel="stylesheet" href="{{.CSS}}">
+<link rel="icon" href="{{.Icon}}" type="image/svg+xml">
+{{- with .Repo}}
+<link rel="alternate" type="application/atom+xml" title="{{.Name}} commits" href="{{url .Name "atom"}}">
+{{- end}}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap topbar">
+    <div class="where">
+      <a class="site" href="/"><img class="mark" src="{{.Icon}}" alt="" width="20" height="20">{{.Site}}</a>
+      {{- with .Repo}}<span class="sep">/</span><a class="repo" href="{{url .Name}}">{{with .Group}}<span class="group">{{.}}/</span>{{end}}{{.Base}}</a>{{end}}
+    </div>
+    {{- with .Repo}}
+    <nav aria-label="Repository">
+      <a href="{{url .Name}}"{{if eq $.Tab "summary"}} aria-current="page"{{end}}>Summary</a>
+      <a href="{{url .Name "tree" $.Ref}}"{{if eq $.Tab "tree"}} aria-current="page"{{end}}>Tree</a>
+      <a href="{{url .Name "log" $.Ref}}"{{if eq $.Tab "log"}} aria-current="page"{{end}}>Log</a>
+      <a href="{{url .Name "refs"}}"{{if eq $.Tab "refs"}} aria-current="page"{{end}}>Refs</a>
+    </nav>
+    {{- end}}
+  </div>
+</header>
+<main id="main" class="wrap">
+{{template "content" .}}
+</main>
+</body>
+</html>

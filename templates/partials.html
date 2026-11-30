@@ -1,0 +1,88 @@
+{{define "cmd"}}
+{{- with .Cmd}}
+<p class="cmd"><span class="ps">$</span> <code>{{.}}</code></p>
+{{- end}}
+{{end}}
+
+{{define "switch"}}
+{{- if .Switch}}
+<details class="switch">
+  <summary class="btn" title="Switch branch or tag"><span class="i i-branch"></span><span class="name">{{ref .Ref}}</span><span class="i i-chevron"></span></summary>
+  <div class="menu">
+    {{- with .Switch.Branches}}
+    <p class="label">Branches</p>
+    {{- range .}}
+    <a href="{{.URL}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a>
+    {{- end}}
+    {{- end}}
+    {{- with .Switch.Tags}}
+    <p class="label">Tags</p>
+    {{- range .}}
+    <a href="{{.URL}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a>
+    {{- end}}
+    {{- end}}
+    <a class="all" href="{{url .Repo.Name "refs"}}">All branches and tags</a>
+  </div>
+</details>
+{{- else}}
+<a class="btn" href="{{url .Repo.Name "refs"}}" title="Browse branches and tags"><span class="i i-branch"></span><span class="name">{{ref .Ref}}</span></a>
+{{- end}}
+{{end}}
+
+{{define "crumbs"}}
+<h1 class="title path">
+  {{- range $i, $c := .Crumbs}}{{if $i}}<span class="sep">/</span>{{end}}<a href="{{$c.URL}}">{{$c.Name}}</a>{{end -}}
+</h1>
+{{end}}
+
+{{define "last"}}
+{{- with .Last}}
+<p class="last">
+  <a class="subject" href="{{url $.Repo.Name "commit" .Hash}}" title="{{.Subject}}">{{.Subject}}</a>
+  <span class="by"><span class="sm-hide">{{.Author}} · </span>{{age .When}} · <a class="hash" href="{{url $.Repo.Name "commit" .Hash}}">{{short .Hash}}</a></span>
+</p>
+{{- end}}
+{{end}}
+
+{{define "commits"}}
+<table class="rows commits{{if .Rail}} rail{{end}}{{if .Newer}} above{{end}}{{if .Older}} below{{end}}">
+<thead class="sr-only"><tr><th scope="col">Graph</th><th scope="col">Commit</th><th scope="col">Author</th><th scope="col">Time</th><th scope="col">Hash</th></tr></thead>
+{{- range .Groups}}
+{{- if .Day}}
+<tr class="day"><td class="node"></td><th colspan="4" scope="colgroup">{{.Day}}</th></tr>
+{{- end}}
+{{- range .Commits}}
+<tr class="{{if gt (len .Parents) 1}}merge{{else if index $.Decor .Hash}}tip{{end}}">
+  <td class="node"></td>
+  <td class="main"><div class="line"><a class="subject" href="{{url $.Repo.Name "commit" .Hash}}" title="{{.Subject}}">{{.Subject}}</a>{{if gt (len .Parents) 1}}<span class="note">merge</span>{{end}}{{range index $.Decor .Hash}}<span class="key">{{.Name}}</span>{{end}}</div></td>
+  <td class="author sm-hide"><span class="clip">{{.Author}}</span></td>
+  <td class="when">{{clock .When}}</td>
+  <td class="sm-hide"><a class="hash" href="{{url $.Repo.Name "commit" .Hash}}">{{short .Hash}}</a></td>
+</tr>
+{{- end}}
+{{- end}}
+</table>
+{{end}}
+
+{{define "feed"}}
+<ol class="feed">
+{{- range .Commits}}
+<li class="{{if gt (len .Parents) 1}}merge{{else if index $.Decor .Hash}}tip{{end}}">
+  <a class="subject" href="{{url $.Repo.Name "commit" .Hash}}" title="{{.Subject}}">{{.Subject}}</a>
+  <p class="by"><span class="who">{{.Author}} · {{age .When}}</span><a class="hash" href="{{url $.Repo.Name "commit" .Hash}}">{{short .Hash}}</a></p>
+  {{- with index $.Decor .Hash}}
+  <p class="decor">{{range .}}<span class="key">{{.Name}}</span>{{end}}</p>
+  {{- end}}
+</li>
+{{- end}}
+</ol>
+{{end}}
+
+{{define "readme"}}
+{{- with .Readme}}
+<section class="readme">
+  <h2 class="label"><span class="i i-file"></span>{{.Name}}</h2>
+  {{if .HTML}}<div class="prose">{{.HTML}}</div>{{else}}<pre class="plain">{{.Text}}</pre>{{end}}
+</section>
+{{- end}}
+{{end}}

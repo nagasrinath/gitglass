@@ -1,0 +1,31 @@
+{{define "content"}}
+<header class="head">
+  {{- template "cmd" .}}
+  <div class="head-row">
+    {{- template "crumbs" .}}
+    <div class="tools">{{template "switch" .}}</div>
+  </div>
+</header>
+<div class="card code-card">
+  <div class="bar">
+    <span class="meta">{{if .Lines}}{{len .Lines}} {{if eq (len .Lines) 1}}line{{else}}lines{{end}} · {{end}}{{size .Size}}</span>
+    <nav class="acts" aria-label="File"><a href="{{.File}}">Normal view</a></nav>
+  </div>
+  {{- if .Note}}
+  <p class="empty">{{.Note}}</p>
+  {{- else}}
+  <div class="scroll pad">
+  <table class="code blame chroma">
+  <thead class="sr-only"><tr><th scope="col">Last change</th><th scope="col">Line</th><th scope="col">Code</th></tr></thead>
+  {{- range .Lines}}
+  <tr id="L{{.N}}"{{if .First}} class="first"{{end}}>
+    <td class="who">{{if .First}}<a class="hash" href="{{url $.Repo.Name "commit" .Hash}}" title="{{.Summary}}">{{short .Hash}}</a><span class="clip sm-hide">{{.Author}}</span><span class="sm-hide">{{age .When}}</span>{{end}}</td>
+    <td class="num"><a href="#L{{.N}}">{{.N}}</a></td>
+    <td class="src">{{.HTML}}</td>
+  </tr>
+  {{- end}}
+  </table>
+  </div>
+  {{- end}}
+</div>
+{{end}}

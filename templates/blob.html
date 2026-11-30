@@ -1,0 +1,37 @@
+{{define "content"}}
+<header class="head">
+  {{- template "cmd" .}}
+  <div class="head-row">
+    {{- template "crumbs" .}}
+    <div class="tools">{{template "switch" .}}</div>
+  </div>
+</header>
+{{- template "last" .}}
+<div class="card code-card">
+  <div class="bar">
+    <span class="meta">{{if .Lines}}{{.Lines}} {{if eq .Lines 1}}line{{else}}lines{{end}} · {{end}}{{size .Size}}</span>
+    <nav class="acts" aria-label="File">
+      {{- with .Source}}<a href="{{.}}">Source</a>{{end}}
+      {{- with .Rendered}}<a href="{{.}}">Rendered</a>{{end -}}
+      <a href="{{.Raw}}">Raw</a><a href="{{.Blame}}">Blame</a><a href="{{.History}}">History</a>
+      {{- with .Permalink}}<a href="{{.}}" title="Link to this exact version">Permalink</a>{{end -}}
+    </nav>
+  </div>
+  {{- if .Image}}
+  <div class="media"><img src="{{.Raw}}" alt="{{.Path}}"></div>
+  {{- else if .Note}}
+  <p class="empty">{{.Note}}{{if .Size}}. <a class="link" href="{{.Raw}}">Download it</a>{{end}}</p>
+  {{- else if .Code}}
+  <div class="scroll pad">
+  <table class="code chroma">
+  {{- range .Code}}
+  <tr id="L{{.N}}"><td class="num"><a href="#L{{.N}}">{{.N}}</a></td><td class="src">{{.HTML}}</td></tr>
+  {{- end}}
+  </table>
+  </div>
+  {{- end}}
+</div>
+{{- with .Prose}}
+<div class="prose">{{.}}</div>
+{{- end}}
+{{end}}
