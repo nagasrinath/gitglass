@@ -1,0 +1,7 @@
+{{define "content"}}
+<header class="head error">
+  <p class="cmd"><code>{{.Code}}</code></p>
+  <h1 class="title">{{.Message}}</h1>
+</header>
+<p class="go">{{with .Repo}}<a class="btn" href="{{url .Name}}">Back to {{.Base}}</a>{{end}}<a class="btn" href="/">All repositories</a></p>
+{{end}}

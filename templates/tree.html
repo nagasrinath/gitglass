@@ -1,0 +1,27 @@
+{{define "content"}}
+<header class="head">
+  {{- template "cmd" .}}
+  <div class="head-row">
+    {{- template "crumbs" .}}
+    <div class="tools"><a class="btn" href="{{.History}}">History</a>{{template "switch" .}}</div>
+  </div>
+</header>
+{{- template "last" .}}
+<table class="rows files">
+<thead class="sr-only"><tr><th scope="col">Name</th><th scope="col">Size</th></tr></thead>
+{{- with .Parent}}
+<tr><td class="main"><a href="{{.}}" title="Up one level"><span class="i i-folder"></span>..</a></td><td></td></tr>
+{{- end}}
+{{- range .Entries}}
+<tr>
+  <td class="main">
+    {{- if .IsDir}}<a href="{{url $.Repo.Name "tree" $.Ref $.Path .Name}}"><span class="i i-folder"></span>{{.Name}}</a>
+    {{- else if .IsSubmodule}}<span class="i i-folder"></span>{{.Name}} <span class="soft">@ {{short .Hash}}</span>
+    {{- else}}<a href="{{url $.Repo.Name "blob" $.Ref $.Path .Name}}"><span class="i i-file"></span>{{.Name}}</a>{{if .IsLink}} <span class="soft">→ link</span>{{end}}{{end -}}
+  </td>
+  <td class="size">{{if eq .Type "blob"}}{{size .Size}}{{end}}</td>
+</tr>
+{{- end}}
+</table>
+{{template "readme" .}}
+{{end}}

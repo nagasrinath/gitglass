@@ -1,0 +1,36 @@
+{{define "content"}}
+<header class="head">
+  {{- template "cmd" .}}
+  <h1 class="title">{{with .Repo.Group}}<span class="soft">{{.}}/</span>{{end}}{{.Repo.Base}}</h1>
+  {{- with .Repo.Desc}}
+  <p class="lead">{{.}}</p>
+  {{- end}}
+</header>
+{{- if .Empty}}
+<p class="empty">This repository has no commits yet</p>
+{{- else}}
+<div class="cols{{if not .Readme}} solo{{end}}">
+  <aside class="side">
+    <section class="card">
+      <h2 class="label">Repository</h2>
+      <dl class="facts">
+        <div><dt>Default branch</dt><dd><a class="key" href="{{url .Repo.Name "tree" .Ref}}">{{.Ref}}</a></dd></div>
+        <div><dt>Refs</dt><dd><a class="link" href="{{url .Repo.Name "refs"}}">{{.Branches}} {{if eq .Branches 1}}branch{{else}}branches{{end}}{{if .Tags}}, {{.Tags}} {{if eq .Tags 1}}tag{{else}}tags{{end}}{{end}}</a></dd></div>
+        <div><dt>Download</dt><dd><a class="link" href="{{url .Repo.Name "archive"}}/{{.Ref}}.tar.gz">tar.gz</a><a class="link" href="{{url .Repo.Name "archive"}}/{{.Ref}}.zip">zip</a></dd></div>
+        <div><dt>Feed</dt><dd><a class="link" href="{{url .Repo.Name "atom"}}">Atom</a></dd></div>
+      </dl>
+    </section>
+    <section class="card">
+      <div class="card-head">
+        <h2 class="label">Recent commits</h2>
+        <a class="link" href="{{url .Repo.Name "log" .Ref}}">Full log</a>
+      </div>
+      {{- template "feed" .}}
+    </section>
+  </aside>
+  {{- if .Readme}}
+  <div class="doc">{{template "readme" .}}</div>
+  {{- end}}
+</div>
+{{- end}}
+{{end}}

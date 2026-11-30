@@ -1,0 +1,19 @@
+{{define "content"}}
+<header class="head">
+  <h1 class="title">Repositories{{if .Repos}} <span class="soft">{{len .Repos}}</span>{{end}}</h1>
+</header>
+{{- if .Repos}}
+<table class="rows repos">
+<thead class="sr-only"><tr><th scope="col">Name</th><th scope="col">Description</th><th scope="col">Last change</th></tr></thead>
+{{- range .Repos}}
+<tr>
+  <td class="name"><a href="{{url .Name}}">{{with .Group}}<span class="group">{{.}}/</span>{{end}}{{.Base}}</a></td>
+  <td class="main about">{{.Desc}}</td>
+  <td class="when">{{age .Updated}}</td>
+</tr>
+{{- end}}
+</table>
+{{- else}}
+<p class="empty">No repositories here yet</p>
+{{- end}}
+{{end}}
