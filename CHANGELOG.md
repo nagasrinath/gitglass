@@ -7,7 +7,8 @@ change URLs and flags.
 
 ## Unreleased
 
-First public release.
+First public release. Install it with Homebrew, Docker, Nix, `go install` or
+a prebuilt binary; the README has the commands.
 
 ### Added
 
