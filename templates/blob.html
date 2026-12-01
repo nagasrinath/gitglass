@@ -11,16 +11,16 @@
   <div class="bar">
     <span class="meta">{{if .Lines}}{{.Lines}} {{if eq .Lines 1}}line{{else}}lines{{end}} · {{end}}{{size .Size}}</span>
     <nav class="acts" aria-label="File">
-      {{- with .Source}}<a href="{{.}}">Source</a>{{end}}
+      {{- with .Source}}<a href="{{.}}" rel="nofollow">Source</a>{{end}}
       {{- with .Rendered}}<a href="{{.}}">Rendered</a>{{end -}}
-      <a href="{{.Raw}}">Raw</a><a href="{{.Blame}}">Blame</a><a href="{{.History}}">History</a>
-      {{- with .Permalink}}<a href="{{.}}" title="Link to this exact version">Permalink</a>{{end -}}
+      <a href="{{.Raw}}" rel="nofollow">Raw</a><a href="{{.Blame}}" rel="nofollow">Blame</a><a href="{{.History}}" rel="nofollow">History</a>
+      {{- with .Permalink}}<a href="{{.}}" rel="nofollow" title="Link to this exact version">Permalink</a>{{end -}}
     </nav>
   </div>
   {{- if .Image}}
   <div class="media"><img src="{{.Raw}}" alt="{{.Path}}"></div>
   {{- else if .Note}}
-  <p class="empty">{{.Note}}{{if .Size}}. <a class="link" href="{{.Raw}}">Download it</a>{{end}}</p>
+  <p class="empty">{{.Note}}{{if .Size}}. <a class="link" href="{{.Raw}}" rel="nofollow">Download it</a>{{end}}</p>
   {{- else if .Code}}
   <div class="scroll pad">
   <table class="code chroma">

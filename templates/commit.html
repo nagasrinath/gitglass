@@ -17,7 +17,7 @@
     <dt>Parent</dt><dd><a class="mono link" href="{{url $.Repo.Name "commit" .}}">{{short .}}</a></dd>
     {{- end}}
   </dl>
-  <nav class="acts" aria-label="Commit"><a href="{{url $.Repo.Name "tree" .Hash}}">Browse files</a><a href="{{url $.Repo.Name "archive"}}/{{.Hash}}.tar.gz">Download</a><a href="{{url $.Repo.Name "commit"}}/{{.Hash}}.patch">Patch</a></nav>
+  <nav class="acts" aria-label="Commit"><a href="{{url $.Repo.Name "tree" .Hash}}" rel="nofollow">Browse files</a><a href="{{url $.Repo.Name "archive"}}/{{.Hash}}.tar.gz" rel="nofollow">Download</a><a href="{{url $.Repo.Name "commit"}}/{{.Hash}}.patch" rel="nofollow">Patch</a></nav>
 </header>
 {{- end}}
 {{- with .Diff}}

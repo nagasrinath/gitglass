@@ -22,8 +22,10 @@
     {{- with .Repo}}
     <nav aria-label="Repository">
       <a href="{{url .Name}}"{{if eq $.Tab "summary"}} aria-current="page"{{end}}>Summary</a>
+      {{- if not $.Empty}}
       <a href="{{url .Name "tree" $.Ref}}"{{if eq $.Tab "tree"}} aria-current="page"{{end}}>Tree</a>
       <a href="{{url .Name "log" $.Ref}}"{{if eq $.Tab "log"}} aria-current="page"{{end}}>Log</a>
+      {{- end}}
       <a href="{{url .Name "refs"}}"{{if eq $.Tab "refs"}} aria-current="page"{{end}}>Refs</a>
     </nav>
     {{- end}}
