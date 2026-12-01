@@ -19,4 +19,5 @@ Only the latest release receives security fixes.
 
 gitglass is read-only and has no authentication by design. Every repository under
 the served directory being publicly readable is expected behaviour, not a
-vulnerability.
+vulnerability. That includes repositories reached through a symbolic link
+inside it.

@@ -19,8 +19,8 @@
 {{- end}}
 {{- if or .Newer .Older}}
 <div class="pager">
-  {{if .Newer}}<a class="btn" href="{{.Newer}}">← Newer</a>{{else}}<span></span>{{end}}
-  {{if .Older}}<a class="btn" href="{{.Older}}">Older →</a>{{end}}
+  {{if .Newer}}<a class="btn" href="{{.Newer}}" rel="nofollow">← Newer</a>{{else}}<span></span>{{end}}
+  {{if .Older}}<a class="btn" href="{{.Older}}" rel="nofollow">Older →</a>{{end}}
 </div>
 {{- end}}
 {{end}}

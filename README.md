@@ -43,6 +43,7 @@ gitglass -addr :8080 -title "my code" /srv/git
 | `-addr` | `127.0.0.1:8080` | address to listen on |
 | `-title` | `gitglass` | site title |
 | `-depth` | `3` | how many directory levels to search for repositories |
+| `-max-git` | 4 per CPU | requests that may run git at once; downloads and clones get half; `0` for no limit |
 | `-version` | | print the version and exit |
 
 Repositories are found by scanning the directory (bare or not, so
@@ -64,6 +65,8 @@ Repositories are found by scanning the directory (bare or not, so
 | `/repo/atom` | Atom feed of recent commits |
 | `/repo/refs` | branches and tags |
 | `/repo/archive/<ref>.tar.gz` | snapshot (`.zip` also works) |
+
+| `/robots.txt` | asks crawlers to stay out of blame, raw files, archives, patches and searches |
 
 `git clone http://host/repo` works over smart HTTP. Pushing is refused.
 
@@ -96,6 +99,12 @@ PrivateTmp=yes
 [Install]
 WantedBy=multi-user.target
 ```
+
+A public instance will be crawled. gitglass limits how much git work runs at
+once (`-max-git`) and answers 503 with `Retry-After` beyond that, stops any
+request that runs too long, marks its most expensive links `nofollow`, and
+lets pages addressed by a full commit hash be revalidated without running
+git. Rate limiting by address is left to the proxy.
 
 With Caddy in front, which sets `X-Forwarded-Proto` itself:
 

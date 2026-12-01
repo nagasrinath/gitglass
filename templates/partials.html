@@ -12,13 +12,13 @@
     {{- with .Switch.Branches}}
     <p class="label">Branches</p>
     {{- range .}}
-    <a href="{{.URL}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a>
+    <a href="{{.URL}}" rel="nofollow"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a>
     {{- end}}
     {{- end}}
     {{- with .Switch.Tags}}
     <p class="label">Tags</p>
     {{- range .}}
-    <a href="{{.URL}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a>
+    <a href="{{.URL}}" rel="nofollow"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a>
     {{- end}}
     {{- end}}
     <a class="all" href="{{url .Repo.Name "refs"}}">All branches and tags</a>

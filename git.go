@@ -301,7 +301,7 @@ type BlameLine struct {
 
 // Blame attributes each line of a file to the commit that last changed it.
 func (r *Repo) Blame(ctx context.Context, hash, path string) ([]BlameLine, error) {
-	out, err := r.git(ctx, "blame", "--porcelain", hash, "--", path)
+	out, err := r.git(ctx, "blame", "--porcelain", "--no-textconv", hash, "--", path)
 	if err != nil {
 		return nil, err
 	}
@@ -321,6 +321,9 @@ func parseBlame(s string) []BlameLine {
 	for _, line := range strings.Split(strings.TrimSuffix(s, "\n"), "\n") {
 		if text, ok := strings.CutPrefix(line, "\t"); ok {
 			m := metas[cur]
+			if m == nil {
+				continue // a line before any commit header: not git's output
+			}
 			lines = append(lines, BlameLine{Hash: cur, Author: m.author, Summary: m.summary,
 				When: m.when, First: first, N: n, Text: text})
 			continue

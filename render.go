@@ -213,9 +213,11 @@ func buildCSS() ([]byte, error) {
 }
 
 // linkRewriter points relative links in a rendered document back into the
-// repository: links go to the file view, images to the raw file.
+// repository: links go to the file view, images to the raw file. The roots
+// are the URLs of the tree at the document's ref; dir is the directory the
+// document sits in.
 type linkRewriter struct {
-	blobBase, rawBase string
+	blobRoot, rawRoot, dir string
 }
 
 func (t linkRewriter) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
@@ -225,15 +227,17 @@ func (t linkRewriter) Transform(doc *ast.Document, _ text.Reader, _ parser.Conte
 		}
 		switch v := n.(type) {
 		case *ast.Link:
-			v.Destination = rewriteLink(v.Destination, t.blobBase)
+			v.Destination = rewriteLink(v.Destination, t.blobRoot, t.dir)
 		case *ast.Image:
-			v.Destination = rewriteLink(v.Destination, t.rawBase)
+			v.Destination = rewriteLink(v.Destination, t.rawRoot, t.dir)
 		}
 		return ast.WalkContinue, nil
 	})
 }
 
-func rewriteLink(dest []byte, base string) []byte {
+// rewriteLink resolves a relative link against dir inside root. A link that
+// climbs above the top of the repository lands on the top.
+func rewriteLink(dest []byte, root, dir string) []byte {
 	s := string(dest)
 	if s == "" || s[0] == '#' || s[0] == '/' {
 		return dest
@@ -242,7 +246,7 @@ func rewriteLink(dest []byte, base string) []byte {
 	if err != nil || u.Scheme != "" || u.Host != "" {
 		return dest
 	}
-	u.Path = path.Join(base, u.Path)
+	u.Path = path.Join(root, path.Join("/", dir, u.Path))
 	return []byte(u.String())
 }
 
@@ -288,13 +292,14 @@ func isMarkdown(name string) bool {
 	return false
 }
 
-// markdown renders a document. Raw HTML in the source is dropped.
-func markdown(src []byte, blobBase, rawBase string) (template.HTML, error) {
+// markdown renders a document that lives in dir. Raw HTML in the source is
+// dropped.
+func markdown(src []byte, blobRoot, rawRoot, dir string) (template.HTML, error) {
 	md := goldmark.New(
 		goldmark.WithExtensions(extension.GFM),
 		goldmark.WithParserOptions(
 			parser.WithAutoHeadingID(),
-			parser.WithASTTransformers(util.Prioritized(linkRewriter{blobBase, rawBase}, 100)),
+			parser.WithASTTransformers(util.Prioritized(linkRewriter{blobRoot, rawRoot, dir}, 100)),
 		),
 		goldmark.WithRendererOptions(
 			renderer.WithNodeRenderers(util.Prioritized(fenceRenderer{}, 200)),
@@ -396,10 +401,15 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+// isFullHash reports whether s is written like a complete commit hash.
+func isFullHash(s string) bool {
+	return len(s) == 40 && strings.Trim(s, "0123456789abcdef") == ""
+}
+
 // refName is how a ref is shown: branch and tag names as they are, a full
 // commit hash shortened.
 func refName(ref string) string {
-	if len(ref) == 40 && strings.Trim(ref, "0123456789abcdef") == "" {
+	if isFullHash(ref) {
 		return short(ref)
 	}
 	return ref

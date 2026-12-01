@@ -27,7 +27,29 @@ const (
 	scanInterval = 20 * time.Second
 	pageSize     = 50
 	maxBlob      = 2 << 20 // largest file rendered inline
+
+	// How long a request may keep git running.
+	pageTimeout     = 20 * time.Second
+	streamTimeout   = 5 * time.Minute  // raw files and patches
+	transferTimeout = 30 * time.Minute // archives and clones
+
+	// busyWait is how long a request waits for a free slot before it is
+	// told the server is busy.
+	busyWait = 3 * time.Second
 )
+
+// robots keeps crawlers out of the pages that cost the most to make and
+// multiply without end: every line's blame, every file as a download,
+// every query string.
+const robots = `User-agent: *
+Allow: /-/style.css
+Allow: /-/icon.svg
+Disallow: /*/blame/
+Disallow: /*/raw/
+Disallow: /*/archive/
+Disallow: /*.patch$
+Disallow: /*?
+`
 
 type Server struct {
 	root    string
@@ -37,6 +59,15 @@ type Server struct {
 	gitPath string
 	tmpl    map[string]*template.Template
 	css     []byte
+
+	// Slots for requests that run git. A nil channel means no limit.
+	// Transfers (raw files, archives, patches, clones) can run for minutes
+	// on a slow connection, so they draw from a pool of their own and
+	// cannot keep pages from loading.
+	pages     chan struct{}
+	transfers chan struct{}
+	wait      time.Duration    // overrides busyWait when set
+	now       func() time.Time // overrides time.Now when set
 
 	mu      sync.Mutex
 	repos   []*Repo
@@ -114,6 +145,66 @@ func notFound(what string) error {
 	return &httpError{http.StatusNotFound, what + " not found"}
 }
 
+// errEmpty is returned when a page needs a commit and the repository has none.
+var errEmpty = errors.New("repository has no commits")
+
+// limit sets how many requests may run git at once; n <= 0 lifts the limit.
+func (s *Server) limit(n int) {
+	if n <= 0 {
+		s.pages, s.transfers = nil, nil
+		return
+	}
+	s.pages = make(chan struct{}, n)
+	s.transfers = make(chan struct{}, max(1, n/2))
+}
+
+// admit reserves a slot for a request that runs git, waiting a moment when
+// the server is at its limit. The caller must call release when it is done.
+func (s *Server) admit(ctx context.Context, transfer bool) (release func(), ok bool) {
+	slots := s.pages
+	if transfer {
+		slots = s.transfers
+	}
+	if slots == nil {
+		return func() {}, true
+	}
+	wait := s.wait
+	if wait == 0 {
+		wait = busyWait
+	}
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	select {
+	case slots <- struct{}{}:
+		return func() { <-slots }, true
+	case <-t.C:
+	case <-ctx.Done():
+	}
+	return nil, false
+}
+
+// etagFor returns a validator for pages addressed by a full commit hash.
+// What they show cannot change, but the relative dates and the branch menu
+// around it do, so the validator also turns over every hour and whenever
+// the binary does.
+func (s *Server) etagFor(r *http.Request, action, arg string) string {
+	switch action {
+	case "tree", "blob", "blame", "commit":
+	default:
+		return ""
+	}
+	if first, _, _ := strings.Cut(arg, "/"); !isFullHash(first) {
+		return ""
+	}
+	now := time.Now
+	if s.now != nil {
+		now = s.now
+	}
+	sum := sha256.Sum256([]byte(version() + "\x00" + string(s.css) + "\x00" +
+		r.URL.RequestURI() + "\x00" + now().UTC().Format("2006010215")))
+	return `"` + hex.EncodeToString(sum[:8]) + `"`
+}
+
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/-/style.css":
@@ -127,10 +218,22 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		w.Write(icon)
 		return
-	}
-	if r.URL.Path == "/" {
+	case "/robots.txt":
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		io.WriteString(w, robots)
+		return
+	case "/":
 		s.page(w, r, s.index)
 		return
+	}
+	// "." and ".." never name anything served here, and must not reach
+	// git's HTTP backend as part of a path.
+	for _, seg := range strings.Split(r.URL.Path, "/") {
+		if seg == "." || seg == ".." {
+			s.fail(w, nil, notFound("page"))
+			return
+		}
 	}
 	repo, rest := s.lookup(r.URL.Path)
 	if repo == nil {
@@ -138,16 +241,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action, arg, _ := strings.Cut(rest, "/")
+	cloning := false
 	switch action {
 	case "info", "git-upload-pack", "HEAD", "objects":
-		s.clone(w, r, repo, rest)
-		return
+		cloning = true
 	case "git-receive-pack":
 		http.Error(w, "this server is read-only", http.StatusForbidden)
-		return
-	}
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	handlers := map[string]func(http.ResponseWriter, *http.Request, *Repo, string) error{
@@ -162,12 +261,49 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"atom":    s.atom,
 		"archive": s.archive,
 	}
-	h, ok := handlers[action]
+	h := handlers[action]
+	if !cloning {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if h == nil {
+			s.fail(w, repo, notFound("page"))
+			return
+		}
+		if etag := s.etagFor(r, action, arg); etag != "" {
+			if strings.Contains(r.Header.Get("If-None-Match"), etag) {
+				w.Header().Set("ETag", etag)
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			w.Header().Set("ETag", etag)
+			w.Header().Set("Cache-Control", "max-age=600")
+		}
+	}
+
+	transfer := cloning || action == "raw" || action == "archive" ||
+		action == "commit" && strings.HasSuffix(arg, ".patch")
+	release, ok := s.admit(r.Context(), transfer)
 	if !ok {
-		s.fail(w, repo, notFound("page"))
+		if r.Context().Err() == nil {
+			w.Header().Set("Retry-After", "5")
+			s.fail(w, repo, &httpError{http.StatusServiceUnavailable, "the server is busy, try again shortly"})
+		}
 		return
 	}
-	if err := h(w, r, repo, arg); err != nil {
+	defer release()
+
+	if cloning {
+		s.clone(w, r, repo, rest)
+		return
+	}
+	err := h(w, r, repo, arg)
+	if errors.Is(err, errEmpty) && (action == "tree" || action == "blob" || action == "log") {
+		// Nothing to browse yet: say so instead of calling it missing.
+		err = s.summary(w, r, repo, "")
+	}
+	if err != nil {
 		s.fail(w, repo, err)
 	}
 }
@@ -186,7 +322,7 @@ func (s *Server) fail(w http.ResponseWriter, repo *Repo, err error) {
 	switch {
 	case errors.As(err, &he):
 		code, msg = he.code, he.msg
-	case errors.Is(err, errNotFound):
+	case errors.Is(err, errNotFound), errors.Is(err, errEmpty):
 		code, msg = http.StatusNotFound, "not found"
 	case errors.Is(err, context.Canceled):
 		return
@@ -197,6 +333,9 @@ func (s *Server) fail(w http.ResponseWriter, repo *Repo, err error) {
 	if repo != nil {
 		data["Repo"] = repo
 	}
+	// An error must not be cached as if it were the page.
+	w.Header().Del("ETag")
+	w.Header().Del("Cache-Control")
 	s.render(w, code, "error", data)
 }
 
@@ -236,7 +375,7 @@ func versioned(path string, content []byte) string {
 }
 
 func timeout(r *http.Request) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(r.Context(), 20*time.Second)
+	return context.WithTimeout(r.Context(), pageTimeout)
 }
 
 func (s *Server) index(w http.ResponseWriter, r *http.Request) error {
@@ -261,7 +400,7 @@ func (s *Server) resolve(ctx context.Context, repo *Repo, arg string) (target, e
 	if arg == "" {
 		arg = repo.Head(ctx)
 		if arg == "" {
-			return target{}, notFound("revision")
+			return target{}, errEmpty
 		}
 	}
 	t := target{}
@@ -365,8 +504,7 @@ func (s *Server) readme(ctx context.Context, repo *Repo, t target, entries []Ent
 		rm := &readme{Name: e.Name}
 		if isMarkdown(e.Name) {
 			html, err := markdown(src,
-				urlFor(repo.Name, "blob", t.Ref, t.Path),
-				urlFor(repo.Name, "raw", t.Ref, t.Path))
+				urlFor(repo.Name, "blob", t.Ref), urlFor(repo.Name, "raw", t.Ref), t.Path)
 			if err == nil {
 				rm.HTML = html
 				return rm
@@ -512,11 +650,8 @@ func (s *Server) blob(ctx context.Context, w http.ResponseWriter, repo *Repo, t 
 		data["Lines"] = len(code)
 		self := urlFor(repo.Name, "blob", t.Ref, t.Path)
 		if isMarkdown(t.Path) && !plain && utf8.Valid(src) {
-			dir := path.Dir(t.Path)
-			if dir == "." {
-				dir = ""
-			}
-			prose, err := markdown(src, urlFor(repo.Name, "blob", t.Ref, dir), urlFor(repo.Name, "raw", t.Ref, dir))
+			prose, err := markdown(src,
+				urlFor(repo.Name, "blob", t.Ref), urlFor(repo.Name, "raw", t.Ref), path.Dir(t.Path))
 			if err == nil {
 				data["Prose"] = prose
 				data["Source"] = self + "?plain=1"
@@ -580,7 +715,8 @@ type blameRow struct {
 }
 
 func (s *Server) raw(w http.ResponseWriter, r *http.Request, repo *Repo, arg string) error {
-	ctx := r.Context()
+	ctx, cancel := context.WithTimeout(r.Context(), streamTimeout)
+	defer cancel()
 	t, err := s.resolve(ctx, repo, arg)
 	if err != nil {
 		return err
@@ -734,7 +870,8 @@ func safeName(s string) string {
 
 // archive serves /repo/archive/<ref>.tar.gz and .zip.
 func (s *Server) archive(w http.ResponseWriter, r *http.Request, repo *Repo, arg string) error {
-	ctx := r.Context()
+	ctx, cancel := context.WithTimeout(r.Context(), transferTimeout)
+	defer cancel()
 	var format, ctype string
 	switch {
 	case strings.HasSuffix(arg, ".tar.gz"):
@@ -767,6 +904,13 @@ func (s *Server) clone(w http.ResponseWriter, r *http.Request, repo *Repo, rest 
 		http.Error(w, "this server is read-only", http.StatusForbidden)
 		return
 	}
+	// The CGI handler stops git when it can no longer read the request or
+	// write the response, so a deadline on the connection bounds a clone.
+	// Recorders used in tests do not support deadlines; that is fine.
+	rc := http.NewResponseController(w)
+	deadline := time.Now().Add(transferTimeout)
+	rc.SetReadDeadline(deadline)
+	rc.SetWriteDeadline(deadline)
 	r2 := r.Clone(r.Context())
 	r2.URL.Path = "/" + repo.Path + "/" + rest
 	h := &cgi.Handler{
@@ -811,7 +955,8 @@ func decorations(refs []Ref) map[string][]Ref {
 
 // patch serves /repo/commit/<rev>.patch, ready for "git am".
 func (s *Server) patch(w http.ResponseWriter, r *http.Request, repo *Repo, rev string) error {
-	ctx := r.Context()
+	ctx, cancel := context.WithTimeout(r.Context(), streamTimeout)
+	defer cancel()
 	hash, err := repo.Resolve(ctx, rev)
 	if err != nil {
 		return notFound("commit")

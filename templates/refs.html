@@ -13,7 +13,7 @@
     <td class="name"><a href="{{url $.Repo.Name "tree" .Name}}"><span class="i i-branch"></span>{{.Name}}</a>{{if eq .Name $.Head}}<span class="note">default</span>{{end}}</td>
     <td class="main sm-hide"><a href="{{url $.Repo.Name "commit" .Hash}}">{{.Subject}}</a></td>
     <td class="when sm-hide">{{age .When}}</td>
-    <td class="act"><a class="link" href="{{url $.Repo.Name "log" .Name}}">Log</a></td>
+    <td class="act"><a class="link" href="{{url $.Repo.Name "log" .Name}}" rel="nofollow">Log</a></td>
   </tr>
   {{- end}}
   </table>
@@ -35,7 +35,7 @@
     <td class="name"><a href="{{url $.Repo.Name "tree" .Name}}"><span class="i i-tag"></span>{{.Name}}</a></td>
     <td class="main sm-hide"><a href="{{url $.Repo.Name "commit" .Hash}}">{{.Subject}}</a></td>
     <td class="when sm-hide">{{age .When}}</td>
-    <td class="act"><a class="link" href="{{url $.Repo.Name "archive"}}/{{.Name}}.tar.gz">tar.gz</a><a class="link" href="{{url $.Repo.Name "archive"}}/{{.Name}}.zip">zip</a></td>
+    <td class="act"><a class="link" href="{{url $.Repo.Name "archive"}}/{{.Name}}.tar.gz" rel="nofollow">tar.gz</a><a class="link" href="{{url $.Repo.Name "archive"}}/{{.Name}}.zip" rel="nofollow">zip</a></td>
   </tr>
   {{- end}}
   </table>

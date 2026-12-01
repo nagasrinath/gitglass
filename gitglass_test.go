@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/chroma/v2"
 )
@@ -158,7 +159,7 @@ func TestHighlightDiff(t *testing.T) {
 }
 
 func TestMarkdownHighlightsFences(t *testing.T) {
-	out, err := markdown([]byte("```go\nvar x = \"<b>\"\n```\n\n```\nplain <i>\n```\n\n```nosuchlanguage\ny\n```\n"), "/b", "/r")
+	out, err := markdown([]byte("```go\nvar x = \"<b>\"\n```\n\n```\nplain <i>\n```\n\n```nosuchlanguage\ny\n```\n"), "/b", "/r", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,24 +222,32 @@ func TestURLFor(t *testing.T) {
 }
 
 func TestRewriteLink(t *testing.T) {
-	tests := []struct{ in, want string }{
-		{"docs/a.md", "/r/blob/main/docs/a.md"},
-		{"./a.md#top", "/r/blob/main/a.md#top"},
-		{"#anchor", "#anchor"},
-		{"/abs", "/abs"},
-		{"https://example.com/x", "https://example.com/x"},
-		{"//example.com/x", "//example.com/x"},
-		{"mailto:a@example.com", "mailto:a@example.com"},
+	tests := []struct{ dir, in, want string }{
+		{"", "docs/a.md", "/r/blob/main/docs/a.md"},
+		{"", "./a.md#top", "/r/blob/main/a.md#top"},
+		{"", "#anchor", "#anchor"},
+		{"", "/abs", "/abs"},
+		{"", "https://example.com/x", "https://example.com/x"},
+		{"", "//example.com/x", "//example.com/x"},
+		{"", "mailto:a@example.com", "mailto:a@example.com"},
+		// from a document in a subdirectory
+		{"docs", "a.md", "/r/blob/main/docs/a.md"},
+		{"docs/guide", "../a.md", "/r/blob/main/docs/a.md"},
+		{"docs", "../LICENSE", "/r/blob/main/LICENSE"},
+		{".", "a.md", "/r/blob/main/a.md"},
+		// a link cannot climb out of the repository
+		{"", "..", "/r/blob/main"},
+		{"docs", "../../../other/blob/main/x", "/r/blob/main/other/blob/main/x"},
 	}
 	for _, tt := range tests {
-		if got := string(rewriteLink([]byte(tt.in), "/r/blob/main")); got != tt.want {
-			t.Errorf("rewriteLink(%q) = %q, want %q", tt.in, got, tt.want)
+		if got := string(rewriteLink([]byte(tt.in), "/r/blob/main", tt.dir)); got != tt.want {
+			t.Errorf("rewriteLink(%q) in %q = %q, want %q", tt.in, tt.dir, got, tt.want)
 		}
 	}
 }
 
 func TestMarkdownDropsRawHTML(t *testing.T) {
-	out, err := markdown([]byte("hi\n\n<script>alert(1)</script>\n\n[x](javascript:alert(1))\n"), "/b", "/r")
+	out, err := markdown([]byte("hi\n\n<script>alert(1)</script>\n\n[x](javascript:alert(1))\n"), "/b", "/r", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,6 +305,17 @@ func newTestServer(t *testing.T) *Server {
 	write("src/main.go", "package main\n\nfunc main() { println(1) }\n")
 	run("add", "-A")
 	run("commit", "-q", "-m", "Second commit")
+
+	// A second repository that has no commits yet.
+	blank := filepath.Join(root, "blank")
+	if err := os.Mkdir(blank, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("git", "init", "-q", "-b", "main")
+	cmd.Dir = blank
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
 
 	s := &Server{root: root, title: "test", depth: 3, gitPath: gitPath}
 	if s.tmpl, err = loadTemplates(); err != nil {
@@ -365,6 +385,23 @@ func TestPages(t *testing.T) {
 		{"/demo/blob/main/pic.svg", 200, `<img src="/demo/raw/main/pic.svg"`},
 		{"/demo/blob/main/blob.bin", 200, "Binary file. "},
 		{"/demo/blame/main/empty.txt", 200, "Normal view"},
+		// crawlers: a robots file, and nofollow on the links that cost the most
+		{"/robots.txt", 200, "Disallow: /*/blame/"},
+		{"/demo/blob/main/src/main.go", 200, `href="/demo/blame/main/src/main.go" rel="nofollow"`},
+		{"/demo/blob/main/src/main.go", 200, `href="/demo/raw/main/src/main.go" rel="nofollow"`},
+		{"/demo/commit/main", 200, `.patch" rel="nofollow"`},
+		{"/demo", 200, `href="/demo/archive/main.tar.gz" rel="nofollow"`},
+		// "." and ".." are never part of a served path
+		{"/demo/objects/../../etc/passwd", 404, ""},
+		{"/demo/./tree/main", 404, ""},
+		{"/../demo", 404, ""},
+		// a repository without commits says so wherever a tab would lead
+		{"/blank", 200, "This repository has no commits yet"},
+		{"/blank/tree", 200, "This repository has no commits yet"},
+		{"/blank/log", 200, "This repository has no commits yet"},
+		{"/blank/refs", 200, "No branches"},
+		{"/blank/atom", 404, ""},
+		{"/blank/commit/main", 404, ""},
 		{"/-/icon.svg", 200, "<svg"},
 		{"/", 200, `<link rel="icon" href="/-/icon.svg?v=`},
 		{"/favicon.ico", 200, "<svg"},
@@ -394,6 +431,231 @@ func TestPages(t *testing.T) {
 			t.Errorf("GET %s: body does not contain %q", tt.url, tt.want)
 		}
 	}
+}
+
+func TestEmptyRepositoryHidesDeadTabs(t *testing.T) {
+	s := newTestServer(t)
+	body := get(s, "/blank").Body.String()
+	for _, tab := range []string{">Tree</a>", ">Log</a>"} {
+		if strings.Contains(body, tab) {
+			t.Errorf("empty repository still offers the %s tab", tab)
+		}
+	}
+	if !strings.Contains(get(s, "/demo").Body.String(), ">Tree</a>") {
+		t.Error("a repository with commits lost its Tree tab")
+	}
+}
+
+func TestHashAddressedPagesRevalidate(t *testing.T) {
+	s := newTestServer(t)
+	s.now = func() time.Time { return time.Date(2026, 12, 1, 10, 30, 0, 0, time.UTC) }
+	out, err := exec.Command("git", "-C", filepath.Join(s.root, "demo"), "rev-parse", "main").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := strings.TrimSpace(string(out))
+
+	for _, url := range []string{"/demo/commit/" + hash, "/demo/tree/" + hash + "/src", "/demo/blob/" + hash + "/src/main.go"} {
+		first := get(s, url)
+		etag := first.Header().Get("ETag")
+		if first.Code != 200 || etag == "" || first.Header().Get("Cache-Control") != "max-age=600" {
+			t.Fatalf("GET %s = %d, ETag %q, Cache-Control %q", url, first.Code, etag, first.Header().Get("Cache-Control"))
+		}
+		again := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, url, nil)
+		req.Header.Set("If-None-Match", etag)
+		s.ServeHTTP(again, req)
+		if again.Code != http.StatusNotModified || again.Body.Len() != 0 {
+			t.Errorf("revalidating %s = %d with %d bytes, want 304 and no body", url, again.Code, again.Body.Len())
+		}
+	}
+
+	// The relative dates on the page go stale, so the validator moves on.
+	early := get(s, "/demo/commit/"+hash).Header().Get("ETag")
+	s.now = func() time.Time { return time.Date(2026, 12, 1, 11, 30, 0, 0, time.UTC) }
+	if late := get(s, "/demo/commit/"+hash).Header().Get("ETag"); late == early {
+		t.Error("ETag did not change after an hour")
+	}
+
+	// A branch moves, so pages named by one are never marked cacheable.
+	if w := get(s, "/demo/commit/main"); w.Header().Get("ETag") != "" || w.Header().Get("Cache-Control") != "" {
+		t.Errorf("page addressed by branch has ETag %q, Cache-Control %q", w.Header().Get("ETag"), w.Header().Get("Cache-Control"))
+	}
+	// Nor is an error.
+	missing := get(s, "/demo/commit/"+strings.Repeat("0", 40))
+	if missing.Code != 404 || missing.Header().Get("ETag") != "" || missing.Header().Get("Cache-Control") != "" {
+		t.Errorf("missing commit = %d, ETag %q, Cache-Control %q", missing.Code, missing.Header().Get("ETag"), missing.Header().Get("Cache-Control"))
+	}
+}
+
+func TestBusyServerSaysSo(t *testing.T) {
+	s := newTestServer(t)
+	s.limit(1)
+	s.wait = 10 * time.Millisecond
+
+	s.pages <- struct{}{} // one page request is in flight
+	w := get(s, "/demo/tree/main")
+	if w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") == "" {
+		t.Errorf("page at the limit = %d, Retry-After %q; want 503 with Retry-After", w.Code, w.Header().Get("Retry-After"))
+	}
+	if w := get(s, "/"); w.Code != 200 {
+		t.Errorf("repository list at the limit = %d, want 200", w.Code)
+	}
+	if w := get(s, "/demo/raw/main/src/main.go"); w.Code != 200 {
+		t.Errorf("download while pages are at the limit = %d, want 200: downloads have their own slots", w.Code)
+	}
+
+	s.transfers <- struct{}{} // and one download
+	if w := get(s, "/demo/archive/v1.tar.gz"); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("download at the limit = %d, want 503", w.Code)
+	}
+	if w := get(s, "/demo/info/refs?service=git-upload-pack"); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("clone at the limit = %d, want 503", w.Code)
+	}
+
+	<-s.pages
+	<-s.transfers
+	if w := get(s, "/demo/tree/main"); w.Code != 200 {
+		t.Errorf("page after the limit cleared = %d, want 200", w.Code)
+	}
+	if len(s.pages) != 0 || len(s.transfers) != 0 {
+		t.Errorf("slots still held after requests finished: %d pages, %d transfers", len(s.pages), len(s.transfers))
+	}
+}
+
+func TestParseGitVersion(t *testing.T) {
+	tests := []struct {
+		in           string
+		major, minor int
+		ok           bool
+	}{
+		{"git version 2.43.0\n", 2, 43, true},
+		{"git version 2.39.5 (Apple Git-154)\n", 2, 39, true},
+		{"git version 2.30.0.windows.1\n", 2, 30, true},
+		{"git version 3.0\n", 3, 0, true},
+		{"git version next\n", 0, 0, false},
+		{"", 0, 0, false},
+	}
+	for _, tt := range tests {
+		major, minor, ok := parseGitVersion(tt.in)
+		if major != tt.major || minor != tt.minor || ok != tt.ok {
+			t.Errorf("parseGitVersion(%q) = %d, %d, %v; want %d, %d, %v", tt.in, major, minor, ok, tt.major, tt.minor, tt.ok)
+		}
+	}
+}
+
+func TestVersionPrefersLinkTimeValue(t *testing.T) {
+	defer func(old string) { buildVersion = old }(buildVersion)
+	buildVersion = "v9.9.9"
+	if got := version(); got != "v9.9.9" {
+		t.Errorf("version() = %q, want the link-time value", got)
+	}
+}
+
+func TestParseBlameIgnoresStrayLines(t *testing.T) {
+	// A content line before any commit header is not something git prints.
+	if got := parseBlame("\tstray\n"); len(got) != 0 {
+		t.Errorf("parseBlame kept %d lines from malformed input", len(got))
+	}
+}
+
+// same reports whether highlighted markup still reads as the text it came
+// from. Two things may differ: a lexer may drop the CR of a CRLF line ending,
+// and bytes that cannot appear in a page (NUL, invalid UTF-8) are shown as
+// the replacement character.
+func same(markup, text string) bool {
+	shown := func(s string) string {
+		s = strings.ReplaceAll(string([]rune(s)), "\x00", "\uFFFD")
+		return strings.TrimSuffix(s, "\r")
+	}
+	return shown(html.UnescapeString(tagRE.ReplaceAllString(markup, ""))) == shown(text)
+}
+
+func FuzzParseDiff(f *testing.F) {
+	f.Add("diff --git a/x.go b/x.go\n--- a/x.go\n+++ b/x.go\n@@ -1,2 +1,2 @@\n package main\n-var a = 1\n+var a = 2\n")
+	f.Add("diff --git a/old name b/new name\nrename from old name\nrename to new name\n")
+	f.Add("diff --git a/p.png b/p.png\nnew file mode 100644\nBinary files /dev/null and b/p.png differ\n")
+	f.Add("@@ -1 +1 @@\n+orphan hunk\n")
+	f.Fuzz(func(t *testing.T, src string) {
+		d := parseDiff(src)
+		adds, dels := 0, 0
+		for _, file := range d.Files {
+			adds += file.Adds
+			dels += file.Dels
+			if n := len([]rune(file.Plus + file.Minus)); n > statWidth+1 {
+				t.Fatalf("diffstat graph is %d marks wide", n)
+			}
+		}
+		if adds != d.Adds || dels != d.Dels {
+			t.Fatalf("totals +%d -%d do not match the files' +%d -%d", d.Adds, d.Dels, adds, dels)
+		}
+		highlightDiff(d)
+		for _, file := range d.Files {
+			for _, h := range file.Hunks {
+				for _, l := range h.Lines {
+					if !same(string(l.HTML), l.Text) {
+						t.Fatalf("line %q reads differently after highlighting: %s", l.Text, l.HTML)
+					}
+				}
+			}
+		}
+	})
+}
+
+func FuzzParseBlame(f *testing.F) {
+	f.Add("0123456789abcdef0123456789abcdef01234567 1 1 2\nauthor A\nauthor-time 1700000000\nsummary S\n\tfirst\n0123456789abcdef0123456789abcdef01234567 2 2\n\tsecond\n")
+	f.Add("\tstray\n")
+	f.Add("author nobody\n")
+	f.Fuzz(func(t *testing.T, src string) {
+		for _, l := range parseBlame(src) {
+			if l.Hash == "" {
+				t.Fatalf("line %q is attributed to no commit", l.Text)
+			}
+		}
+	})
+}
+
+func FuzzSplitDiffHeader(f *testing.F) {
+	f.Add("a/x.go b/x.go")
+	f.Add("a/a b/c.txt b/a b/c.txt")
+	f.Add("")
+	f.Fuzz(func(t *testing.T, rest string) {
+		splitDiffHeader(rest)
+	})
+}
+
+func FuzzRewriteLink(f *testing.F) {
+	f.Add("docs/a.md")
+	f.Add("#top")
+	f.Add("//example.com/x")
+	f.Add("javascript:alert(1)")
+	f.Add("../../..")
+	f.Fuzz(func(t *testing.T, dest string) {
+		for _, dir := range []string{"", "docs", "a/b"} {
+			got := string(rewriteLink([]byte(dest), "/r/blob/main", dir))
+			if got != dest && got != "/r/blob/main" && !strings.HasPrefix(got, "/r/blob/main/") && !strings.HasPrefix(got, "/r/blob/main?") && !strings.HasPrefix(got, "/r/blob/main#") {
+				t.Fatalf("rewriteLink(%q) in %q = %q, which points outside the repository", dest, dir, got)
+			}
+		}
+	})
+}
+
+func FuzzHighlightLines(f *testing.F) {
+	f.Add("x.go", "package main\n\nfunc main() {}")
+	f.Add("x.md", "# title\n\n```go\nvar x\n```")
+	f.Add("x.html", "<script>alert(1)</script>\r\n")
+	f.Fuzz(func(t *testing.T, name, src string) {
+		lines := splitLines(src)
+		got := highlightLines(lexerFor(name, len(src)), lines)
+		if len(got) != len(lines) {
+			t.Fatalf("%d lines in, %d out", len(lines), len(got))
+		}
+		for i, h := range got {
+			if !same(string(h), lines[i]) {
+				t.Fatalf("line %q reads differently after highlighting: %s", lines[i], h)
+			}
+		}
+	})
 }
 
 func TestRawIsNeverServedAsHTML(t *testing.T) {

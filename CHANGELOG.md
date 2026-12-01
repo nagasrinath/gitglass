@@ -17,3 +17,6 @@ First public release.
 - Raw files, `.tar.gz` and `.zip` archives, patches and an Atom feed.
 - Read-only `git clone` over smart HTTP.
 - Light and dark themes that follow the system setting.
+- For public instances: a limit on concurrent git work (`-max-git`), time
+  limits on every request, a `robots.txt`, and cache validation for pages
+  addressed by a full commit hash.

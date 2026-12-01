@@ -16,7 +16,7 @@
       <dl class="facts">
         <div><dt>Default branch</dt><dd><a class="key" href="{{url .Repo.Name "tree" .Ref}}">{{.Ref}}</a></dd></div>
         <div><dt>Refs</dt><dd><a class="link" href="{{url .Repo.Name "refs"}}">{{.Branches}} {{if eq .Branches 1}}branch{{else}}branches{{end}}{{if .Tags}}, {{.Tags}} {{if eq .Tags 1}}tag{{else}}tags{{end}}{{end}}</a></dd></div>
-        <div><dt>Download</dt><dd><a class="link" href="{{url .Repo.Name "archive"}}/{{.Ref}}.tar.gz">tar.gz</a><a class="link" href="{{url .Repo.Name "archive"}}/{{.Ref}}.zip">zip</a></dd></div>
+        <div><dt>Download</dt><dd><a class="link" href="{{url .Repo.Name "archive"}}/{{.Ref}}.tar.gz" rel="nofollow">tar.gz</a><a class="link" href="{{url .Repo.Name "archive"}}/{{.Ref}}.zip" rel="nofollow">zip</a></dd></div>
         <div><dt>Feed</dt><dd><a class="link" href="{{url .Repo.Name "atom"}}">Atom</a></dd></div>
       </dl>
     </section>
