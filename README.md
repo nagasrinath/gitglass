@@ -10,7 +10,7 @@ One binary, no JavaScript, no database, no configuration file.
 
 ## Install
 
-| | |
+| Method | How |
 |---|---|
 | Homebrew | `brew install nagasrinath/tap/gitglass` (builds from source) |
 | Docker | `docker run --rm -p 8080:8080 -v /srv/git:/srv/git:ro ghcr.io/nagasrinath/gitglass` |
