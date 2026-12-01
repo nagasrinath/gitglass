@@ -12,6 +12,9 @@ change URLs and flags.
 - gitglass serves `git clone` over HTTP itself instead of handing it to
   git-http-backend, so it no longer runs CGI. The Docker image drops the
   `git-daemon` package.
+- Repositories that belong to another user no longer need a
+  `safe.directory` exception to be cloned, and the Docker image no longer
+  sets `safe.directory '*'`.
 
 ### Removed
 
