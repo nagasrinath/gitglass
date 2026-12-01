@@ -7,6 +7,8 @@ change URLs and flags.
 
 ## Unreleased
 
+## [0.1.0] - 2026-12-01
+
 First public release. Install it with Homebrew, Docker, Nix, `go install` or
 a prebuilt binary; the README has the commands.
 
@@ -21,3 +23,5 @@ a prebuilt binary; the README has the commands.
 - For public instances: a limit on concurrent git work (`-max-git`), time
   limits on every request, a `robots.txt`, and cache validation for pages
   addressed by a full commit hash.
+
+[0.1.0]: https://github.com/nagasrinath/gitglass/releases/tag/v0.1.0
