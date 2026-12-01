@@ -13,7 +13,7 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w -X main.buildVersion=$VERSION" -o /out/gitglass .
 
-FROM alpine:3.22
+FROM alpine:3.24
 # git-daemon carries git's HTTP backend, which serves clones. Mounted
 # repositories usually belong to another user id than the one below, and git
 # refuses to serve those unless told the directory is safe; the container
