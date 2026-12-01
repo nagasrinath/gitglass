@@ -25,6 +25,7 @@ gofmt -l .                # should print nothing
 
 - `git.go` runs git and parses its output.
 - `server.go` holds routing and page handlers.
+- `smarthttp.go` serves `git clone` over HTTP.
 - `render.go` does highlighting, Markdown and template helpers.
 - `templates/` and `static/` are the whole frontend.
 
