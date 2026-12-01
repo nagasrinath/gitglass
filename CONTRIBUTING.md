@@ -36,6 +36,22 @@ line, an HTML page or a response header needs to be handled with that in mind.
 - Keep each pull request to one change, with a test where it makes sense.
 - Make sure `go test ./...`, `go vet ./...` and `gofmt` are clean.
 - Write commit subjects in the imperative ("Add blame view").
+- Add a line to `CHANGELOG.md` under "Unreleased" for anything a user would notice.
+
+## Versions and releases
+
+gitglass uses [Semantic Versioning](https://semver.org/). Until 1.0, a minor
+release may change URLs and flags; the changelog says so when one does.
+
+To cut a release:
+
+1. Move the "Unreleased" entries in `CHANGELOG.md` under a new version heading
+   with the date.
+2. Set the same version in `flake.nix`.
+3. Commit, then tag it: `git tag -a v0.1.0 -m v0.1.0 && git push --tags`.
+
+The tag starts the release workflow, which publishes the binaries, the Docker
+image and the Homebrew formula.
 
 By contributing you agree that your work is licensed under the
 [MIT License](LICENSE).

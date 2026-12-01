@@ -1,0 +1,19 @@
+name: Feature request
+description: Something gitglass could do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        gitglass aims to stay small: one binary, no JavaScript, no database, no configuration file. Proposals that fit inside that are the most likely to land.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The situation, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
