@@ -72,7 +72,7 @@ Repositories are found by scanning the directory (bare or not, so
 
 | | |
 |---|---|
-| ![A repository's summary page](docs/summary.png) | ![A commit with its diff](docs/commit.png) |
+| ![A file with syntax highlighting](docs/file.png) | ![The files a commit changed, and its diff](docs/commit.png) |
 
 ## Deploying
 
