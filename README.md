@@ -6,11 +6,17 @@
 A small, read-only web frontend for git repositories, in the spirit of cgit.
 One binary, no JavaScript, no database, no configuration file.
 
+![The history of a repository in gitglass](docs/log.png)
+
 ## Install
 
-```sh
-go install github.com/nagasrinath/gitglass@latest
-```
+| | |
+|---|---|
+| Homebrew | `brew install nagasrinath/tap/gitglass` |
+| Docker | `docker run --rm -p 8080:8080 -v /srv/git:/srv/git:ro ghcr.io/nagasrinath/gitglass` |
+| Nix | `nix run github:nagasrinath/gitglass -- /srv/git` |
+| Go | `go install github.com/nagasrinath/gitglass@latest` |
+| Binaries | [Releases](https://github.com/nagasrinath/gitglass/releases) for Linux and macOS, amd64 and arm64 |
 
 Or build from source:
 
@@ -20,7 +26,9 @@ cd gitglass
 go build
 ```
 
-gitglass needs Go 1.25 or newer to build and `git` on `PATH` to run.
+gitglass runs on Linux and macOS. It needs git 2.30 or newer on `PATH`; the
+Docker image and the Nix package bring their own. Building takes Go 1.25 or
+newer.
 
 ## Usage
 
@@ -59,11 +67,59 @@ Repositories are found by scanning the directory (bare or not, so
 
 `git clone http://host/repo` works over smart HTTP. Pushing is refused.
 
+| | |
+|---|---|
+| ![A repository's summary page](docs/summary.png) | ![A commit with its diff](docs/commit.png) |
+
 ## Deploying
 
 gitglass has no authentication and no TLS: every repository under the root is
 public to whoever can reach the port. Put it behind a reverse proxy for HTTPS,
 and set `X-Forwarded-Proto` so clone URLs show the right scheme.
+
+Run it as the user that owns the repositories. A systemd unit:
+
+```ini
+[Unit]
+Description=gitglass
+After=network.target
+
+[Service]
+User=git
+ExecStart=/usr/local/bin/gitglass -addr 127.0.0.1:8080 /srv/git
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+```
+
+With Caddy in front, which sets `X-Forwarded-Proto` itself:
+
+```
+git.example.com {
+	reverse_proxy 127.0.0.1:8080
+}
+```
+
+With nginx:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name git.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+    }
+}
+```
 
 ## Contributing
 

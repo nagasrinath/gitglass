@@ -1,0 +1,35 @@
+name: Bug report
+description: Something gitglass does wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: The URL path or command, and a public repository that shows the problem if there is one.
+  - type: input
+    id: version
+    attributes:
+      label: gitglass version
+      description: Output of `gitglass -version`
+    validations:
+      required: true
+  - type: input
+    id: git
+    attributes:
+      label: git version
+      description: Output of `git --version`
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Operating system, and how gitglass was installed (Homebrew, Docker, Nix, go install, binary).
