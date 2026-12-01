@@ -5,19 +5,19 @@ Thanks for taking the time to help.
 ## Reporting bugs
 
 Open an issue with what you did, what you expected and what happened. The
-output of `gitit -version` and `git --version` helps. Security problems go
+output of `gitglass -version` and `git --version` helps. Security problems go
 through [SECURITY.md](SECURITY.md), not the issue tracker.
 
 ## Proposing changes
 
-gitit aims to stay small: one binary, no JavaScript, no database, no
+gitglass aims to stay small: one binary, no JavaScript, no database, no
 configuration file. For anything larger than a fix, open an issue first so we
 can agree on the shape before you write code.
 
 ## Development
 
 ```sh
-go build && ./gitit .     # run against this repository
+go build && ./gitglass .  # run against this repository
 go test ./...
 go vet ./...
 gofmt -l .                # should print nothing

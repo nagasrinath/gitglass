@@ -1,4 +1,4 @@
-module github.com/nagasrinath/gitit
+module github.com/nagasrinath/gitglass
 
 go 1.25
 

@@ -1,6 +1,6 @@
-# gitit
+# gitglass
 
-[![CI](https://github.com/nagasrinath/gitit/actions/workflows/ci.yml/badge.svg)](https://github.com/nagasrinath/gitit/actions/workflows/ci.yml)
+[![CI](https://github.com/nagasrinath/gitglass/actions/workflows/ci.yml/badge.svg)](https://github.com/nagasrinath/gitglass/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A small, read-only web frontend for git repositories, in the spirit of cgit.
@@ -9,31 +9,31 @@ One binary, no JavaScript, no database, no configuration file.
 ## Install
 
 ```sh
-go install github.com/nagasrinath/gitit@latest
+go install github.com/nagasrinath/gitglass@latest
 ```
 
 Or build from source:
 
 ```sh
-git clone https://github.com/nagasrinath/gitit
-cd gitit
+git clone https://github.com/nagasrinath/gitglass
+cd gitglass
 go build
 ```
 
-gitit needs Go 1.25 or newer to build and `git` on `PATH` to run.
+gitglass needs Go 1.25 or newer to build and `git` on `PATH` to run.
 
 ## Usage
 
 ```sh
-gitit /srv/git                 # serve every repository under /srv/git
-gitit .                        # serve just the repository you are in
-gitit -addr :8080 -title "my code" /srv/git
+gitglass /srv/git              # serve every repository under /srv/git
+gitglass .                     # serve just the repository you are in
+gitglass -addr :8080 -title "my code" /srv/git
 ```
 
 | Flag | Default | |
 |---|---|---|
 | `-addr` | `127.0.0.1:8080` | address to listen on |
-| `-title` | `gitit` | site title |
+| `-title` | `gitglass` | site title |
 | `-depth` | `3` | how many directory levels to search for repositories |
 | `-version` | | print the version and exit |
 
@@ -61,7 +61,7 @@ Repositories are found by scanning the directory (bare or not, so
 
 ## Deploying
 
-gitit has no authentication and no TLS: every repository under the root is
+gitglass has no authentication and no TLS: every repository under the root is
 public to whoever can reach the port. Put it behind a reverse proxy for HTTPS,
 and set `X-Forwarded-Proto` so clone URLs show the right scheme.
 
@@ -72,5 +72,5 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE). gitit builds on [chroma](https://github.com/alecthomas/chroma)
+[MIT](LICENSE). gitglass builds on [chroma](https://github.com/alecthomas/chroma)
 and [goldmark](https://github.com/yuin/goldmark), both MIT licensed.

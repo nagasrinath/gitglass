@@ -1,4 +1,4 @@
-// gitit is a small read-only web frontend for git repositories.
+// gitglass is a small read-only web frontend for git repositories.
 package main
 
 import (
@@ -23,10 +23,10 @@ func version() string {
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "address to listen on")
-	title := flag.String("title", "gitit", "site title")
+	title := flag.String("title", "gitglass", "site title")
 	depth := flag.Int("depth", 3, "how many directory levels to search for repositories")
 	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "usage: gitit [flags] [path]\n\n"+
+		fmt.Fprintf(os.Stderr, "usage: gitglass [flags] [path]\n\n"+
 			"Serves the git repositories found under path (default: current directory).\n"+
 			"If path is itself a repository, only that repository is served.\n\n")
 		flag.PrintDefaults()
@@ -34,7 +34,7 @@ func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
-		fmt.Println("gitit", version())
+		fmt.Println("gitglass", version())
 		return
 	}
 
