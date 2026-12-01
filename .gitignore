@@ -1,3 +1,5 @@
 /gitglass
+/dist/
+/result
 # Local Pi runtime state
 .atl/

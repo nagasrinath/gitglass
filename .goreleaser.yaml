@@ -1,0 +1,42 @@
+# Builds the release archives when a tag is pushed. The release workflow
+# builds the Docker image from the Dockerfile and writes the Homebrew formula.
+version: 2
+project_name: gitglass
+
+builds:
+  - env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.buildVersion=v{{ .Version }}
+
+archives:
+  - formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - THIRD_PARTY_LICENSES.md
+      - README.md
+      - CHANGELOG.md
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  github:
+    owner: nagasrinath
+    name: gitglass
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "

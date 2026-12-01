@@ -12,7 +12,7 @@ One binary, no JavaScript, no database, no configuration file.
 
 | | |
 |---|---|
-| Homebrew | `brew install nagasrinath/tap/gitglass` |
+| Homebrew | `brew install nagasrinath/tap/gitglass` (builds from source) |
 | Docker | `docker run --rm -p 8080:8080 -v /srv/git:/srv/git:ro ghcr.io/nagasrinath/gitglass` |
 | Nix | `nix run github:nagasrinath/gitglass -- /srv/git` |
 | Go | `go install github.com/nagasrinath/gitglass@latest` |
@@ -80,7 +80,11 @@ gitglass has no authentication and no TLS: every repository under the root is
 public to whoever can reach the port. Put it behind a reverse proxy for HTTPS,
 and set `X-Forwarded-Proto` so clone URLs show the right scheme.
 
-Run it as the user that owns the repositories. A systemd unit:
+Run it as the user that owns the repositories. Under any other user the pages
+still work, but git refuses to serve clones from a directory it does not
+trust; `git config --system --add safe.directory '*'` lifts that. The Docker
+image runs as user id 10001 and already has it set, so mounting repositories
+read-only is enough. A systemd unit:
 
 ```ini
 [Unit]
