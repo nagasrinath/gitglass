@@ -73,4 +73,6 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 ## License
 
 [MIT](LICENSE). gitglass builds on [chroma](https://github.com/alecthomas/chroma)
-and [goldmark](https://github.com/yuin/goldmark), both MIT licensed.
+and [goldmark](https://github.com/yuin/goldmark), both MIT licensed, and uses
+icons from [Lucide](https://lucide.dev) (ISC). The licences of everything a
+gitglass binary contains are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
