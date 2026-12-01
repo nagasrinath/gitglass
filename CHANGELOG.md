@@ -7,6 +7,21 @@ change URLs and flags.
 
 ## Unreleased
 
+### Changed
+
+- gitglass serves `git clone` over HTTP itself instead of handing it to
+  git-http-backend, so it no longer runs CGI. The Docker image drops the
+  `git-daemon` package.
+- Repositories that belong to another user no longer need a
+  `safe.directory` exception to be cloned, and the Docker image no longer
+  sets `safe.directory '*'`.
+
+### Removed
+
+- git's old "dumb" HTTP protocol, which only git releases before 1.6.6
+  (2009) need. Paths such as `/repo/HEAD` and `/repo/objects/` are no longer
+  found.
+
 ## [0.1.0] - 2026-12-01
 
 First public release. Install it with Homebrew, Docker, Nix, `go install` or

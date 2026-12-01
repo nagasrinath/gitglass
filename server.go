@@ -11,7 +11,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"net/http/cgi"
 	"net/url"
 	"path"
 	"path/filepath"
@@ -241,14 +240,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action, arg, _ := strings.Cut(rest, "/")
-	cloning := false
-	switch action {
-	case "info", "git-upload-pack", "HEAD", "objects":
-		cloning = true
-	case "git-receive-pack":
+	if action == "git-receive-pack" {
 		http.Error(w, "this server is read-only", http.StatusForbidden)
 		return
 	}
+	// Only git's smart protocol is spoken. The dumb one (HEAD, objects/)
+	// has not been needed since git 1.6.6, and those paths are not found.
+	cloning := rest == "info/refs" || rest == "git-upload-pack"
 	handlers := map[string]func(http.ResponseWriter, *http.Request, *Repo, string) error{
 		"":        s.summary,
 		"tree":    s.tree,
@@ -295,7 +293,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer release()
 
 	if cloning {
-		s.clone(w, r, repo, rest)
+		s.smartHTTP(w, r, repo, rest)
 		return
 	}
 	err := h(w, r, repo, arg)
@@ -896,33 +894,6 @@ func (s *Server) archive(w http.ResponseWriter, r *http.Request, repo *Repo, arg
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+"."+format+`"`)
 	io.Copy(w, out)
 	return nil
-}
-
-// clone hands read-only smart HTTP requests to git-http-backend.
-func (s *Server) clone(w http.ResponseWriter, r *http.Request, repo *Repo, rest string) {
-	if svc := r.URL.Query().Get("service"); svc != "" && svc != "git-upload-pack" {
-		http.Error(w, "this server is read-only", http.StatusForbidden)
-		return
-	}
-	// The CGI handler stops git when it can no longer read the request or
-	// write the response, so a deadline on the connection bounds a clone.
-	// Recorders used in tests do not support deadlines; that is fine.
-	rc := http.NewResponseController(w)
-	deadline := time.Now().Add(transferTimeout)
-	rc.SetReadDeadline(deadline)
-	rc.SetWriteDeadline(deadline)
-	r2 := r.Clone(r.Context())
-	r2.URL.Path = "/" + repo.Path + "/" + rest
-	h := &cgi.Handler{
-		Path: s.gitPath,
-		Args: []string{"http-backend"},
-		Dir:  s.root,
-		Env: []string{
-			"GIT_PROJECT_ROOT=" + s.root,
-			"GIT_HTTP_EXPORT_ALL=1",
-		},
-	}
-	h.ServeHTTP(w, r2)
 }
 
 // commitGroup is a run of commits made on the same day.

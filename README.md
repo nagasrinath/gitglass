@@ -65,10 +65,11 @@ Repositories are found by scanning the directory (bare or not, so
 | `/repo/atom` | Atom feed of recent commits |
 | `/repo/refs` | branches and tags |
 | `/repo/archive/<ref>.tar.gz` | snapshot (`.zip` also works) |
-
 | `/robots.txt` | asks crawlers to stay out of blame, raw files, archives, patches and searches |
 
-`git clone http://host/repo` works over smart HTTP. Pushing is refused.
+`git clone http://host/repo` works over git's smart HTTP protocol, which
+gitglass serves itself with `git upload-pack`. Pushing is refused, and so is
+the older "dumb" protocol, which only git releases before 1.6.6 need.
 
 | | |
 |---|---|
@@ -80,11 +81,10 @@ gitglass has no authentication and no TLS: every repository under the root is
 public to whoever can reach the port. Put it behind a reverse proxy for HTTPS,
 and set `X-Forwarded-Proto` so clone URLs show the right scheme.
 
-Run it as the user that owns the repositories. Under any other user the pages
-still work, but git refuses to serve clones from a directory it does not
-trust; `git config --system --add safe.directory '*'` lifts that. The Docker
-image runs as user id 10001 and already has it set, so mounting repositories
-read-only is enough. A systemd unit:
+gitglass only reads the repositories, so it can run as any user that may read
+them, and needs no `safe.directory` exception for repositories that belong to
+someone else: it names each repository with `--git-dir`, and `git upload-pack`,
+which serves clones, is built to serve untrusted ones. A systemd unit:
 
 ```ini
 [Unit]
@@ -103,6 +103,24 @@ PrivateTmp=yes
 [Install]
 WantedBy=multi-user.target
 ```
+
+In Docker, mount the repositories read-only. The image runs as user id 10001,
+and gitglass needs nothing the flags below take away:
+
+```sh
+docker run -d --name gitglass --init \
+  -p 127.0.0.1:8080:8080 \
+  -v /srv/git:/srv/git:ro \
+  --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+  --cap-drop ALL --security-opt no-new-privileges:true \
+  --pids-limit 256 --memory 1g \
+  ghcr.io/nagasrinath/gitglass
+```
+
+`--init` puts a small init process in front of gitglass to clean up after git
+commands that end early. The rest give it a read-only filesystem, no Linux
+capabilities, no way to gain privileges, and a cap on processes and memory.
+Publishing the port on `127.0.0.1` leaves it to the reverse proxy below.
 
 A public instance will be crawled. gitglass limits how much git work runs at
 once (`-max-git`) and answers 503 with `Retry-After` beyond that, stops any
