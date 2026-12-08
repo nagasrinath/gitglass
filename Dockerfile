@@ -13,7 +13,7 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w -X main.buildVersion=$VERSION" -o /out/gitglass .
 
-FROM alpine:3.22
+FROM alpine:3.25
 # Mounted repositories usually belong to another user id than the one below.
 # That needs no safe.directory exception: gitglass names every repository
 # with --git-dir, and git upload-pack is built to serve untrusted ones.
